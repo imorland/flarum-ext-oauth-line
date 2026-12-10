@@ -52,7 +52,7 @@ class LineResourceOwner implements ResourceOwnerInterface
         return $this->getValueByKey($this->response, 'pictureUrl');
     }
 
-    public function getEmail()
+    public function getEmail(): ?string
     {
         return $this->getValueByKey($this->response, 'email');
     }

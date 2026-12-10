@@ -49,6 +49,11 @@ class Line extends Provider
         ]);
     }
 
+    public function pkceEnabled(): bool
+    {
+        return false;
+    }
+
     public function options(): array
     {
         return [
@@ -57,19 +62,38 @@ class Line extends Provider
         ];
     }
 
-    public function suggestions(Registration $registration, $user, string $token)
+    public function suggestions(Registration $registration, mixed $user, string $token): void
     {
+        /** @var LineResourceOwner $user */
         $registration
-            ->suggestUsername($user->getName())
+            ->suggestUsername($user->getName() ?? '')
             ->setPayload($user->toArray());
 
-        if ($email = $user->getEmail()) {
-            $this->verifyEmail($email);
+        if ($email = $this->getProviderVerifiedEmail($user, $token)) {
             $registration->provideTrustedEmail($email);
         }
 
-        if ($picture = $user->getPicture()) {
-            $registration->provideAvatar($picture.'/large');
-        }
+        $this->provideAvatar($registration, $this->avatarUrl($user, $token));
+    }
+
+    /**
+     * @param LineResourceOwner $user
+     */
+    public function avatarUrl(mixed $user, string $token): ?string
+    {
+        $picture = $user->getPicture();
+
+        return $picture ? $picture.'/large' : null;
+    }
+
+    /**
+     * LINE only returns an email from the ID token after the user consents to share the address
+     * registered (and confirmed) on their LINE account, so it is trusted as verified.
+     *
+     * @param LineResourceOwner $user
+     */
+    public function getProviderVerifiedEmail(mixed $user, string $token): ?string
+    {
+        return $user->getEmail() ?: null;
     }
 }

@@ -16,7 +16,10 @@ use Psr\Http\Message\ResponseInterface;
 
 class LineIdentityProviderException extends IdentityProviderException
 {
-    public static function clientException(ResponseInterface $response, array $data)
+    /**
+     * @param array<string, mixed> $data
+     */
+    public static function clientException(ResponseInterface $response, array $data): static
     {
         return static::fromResponse(
             $response,
@@ -24,13 +27,12 @@ class LineIdentityProviderException extends IdentityProviderException
         );
     }
 
-    public static function oauthException(ResponseInterface $response, array $data)
+    /**
+     * @param array<string, mixed> $data
+     */
+    public static function oauthException(ResponseInterface $response, array $data): static
     {
-        if ($data['error_description']) {
-            $message = $data['error_description'];
-        } else {
-            $message = $data['error'];
-        }
+        $message = ($data['error_description'] ?? '') ?: $data['error'];
 
         return static::fromResponse(
             $response,

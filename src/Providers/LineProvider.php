@@ -27,8 +27,6 @@ class LineProvider extends AbstractProvider
 {
     use BearerAuthorizationTrait;
 
-    protected $openid_configuration;
-
     /**
      * @var string
      */
