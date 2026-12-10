@@ -21,9 +21,11 @@ class LineIdentityProviderException extends IdentityProviderException
      */
     public static function clientException(ResponseInterface $response, array|string $data): static
     {
+        $message = is_array($data) ? ($data['error_description'] ?? $data['error'] ?? null) : null;
+
         return static::fromResponse(
             $response,
-            (string) $response->getReasonPhrase()
+            $message ?: (string) $response->getReasonPhrase()
         );
     }
 

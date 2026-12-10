@@ -32,13 +32,13 @@ class LineProviderTest extends TestCase
     /** @var array<int, array{request: RequestInterface}> */
     private array $history = [];
 
-    private function provider(array $responses): LineProvider
+    private function provider(array $responses, bool $httpErrors = true): LineProvider
     {
         $stack = HandlerStack::create(new MockHandler($responses));
         $stack->push(Middleware::history($this->history));
 
         $provider = new LineProvider(['clientId' => 'channel-id', 'clientSecret' => 'secret', 'redirectUri' => 'http://localhost/auth/line']);
-        $provider->setHttpClient(new Client(['handler' => $stack]));
+        $provider->setHttpClient(new Client(['handler' => $stack, 'http_errors' => $httpErrors]));
 
         return $provider;
     }
@@ -122,12 +122,41 @@ class LineProviderTest extends TestCase
         ]);
 
         $this->expectException(IdentityProviderException::class);
+        $this->expectExceptionMessage('Could not verify the LINE ID token.');
 
         $provider->getResourceOwner($this->token());
     }
 
     #[Test]
-    public function a_non_json_error_response_is_an_identity_provider_error(): void
+    public function a_non_json_verify_error_is_an_identity_provider_error(): void
+    {
+        $provider = $this->provider([
+            $this->json(200, ['userId' => 'U1234']),
+            new Response(502, ['Content-Type' => 'text/html'], '<html>Bad gateway</html>'),
+        ]);
+
+        $this->expectException(IdentityProviderException::class);
+        $this->expectExceptionMessage('Could not verify the LINE ID token.');
+
+        $provider->getResourceOwner($this->token());
+    }
+
+    #[Test]
+    public function a_rejected_id_token_is_caught_without_guzzle_http_errors(): void
+    {
+        $provider = $this->provider([
+            $this->json(200, ['userId' => 'U1234']),
+            $this->json(400, ['error' => 'invalid_request', 'error_description' => 'IdToken expired.']),
+        ], false);
+
+        $this->expectException(InvalidTokenException::class);
+        $this->expectExceptionMessage('IdToken expired.');
+
+        $provider->getResourceOwner($this->token());
+    }
+
+    #[Test]
+    public function a_non_json_profile_error_is_an_identity_provider_error(): void
     {
         $provider = $this->provider([
             new Response(502, ['Content-Type' => 'text/html'], '<html>Bad gateway</html>'),
@@ -136,5 +165,18 @@ class LineProviderTest extends TestCase
         $this->expectException(IdentityProviderException::class);
 
         $provider->getResourceOwner($this->token());
+    }
+
+    #[Test]
+    public function a_rejected_code_reports_lines_error_description(): void
+    {
+        $provider = $this->provider([
+            $this->json(400, ['error' => 'invalid_grant', 'error_description' => 'invalid authorization code']),
+        ]);
+
+        $this->expectException(IdentityProviderException::class);
+        $this->expectExceptionMessage('invalid authorization code');
+
+        $provider->getAccessToken('authorization_code', ['code' => 'stolen']);
     }
 }

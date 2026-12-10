@@ -34,6 +34,8 @@ class LineLoginTest extends TestCase
     /** @var array<int, array{request: \Psr\Http\Message\RequestInterface}> */
     private array $history = [];
 
+    private ?string $codeChallenge = null;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -87,7 +89,11 @@ class LineLoginTest extends TestCase
         ), 'Expected a remember cookie');
 
         parse_str((string) $this->history[0]['request']->getBody(), $tokenRequest);
-        $this->assertNotEmpty($tokenRequest['code_verifier'], 'Expected the PKCE verifier in the token request');
+        $this->assertSame(
+            $this->codeChallenge,
+            rtrim(strtr(base64_encode(hash('sha256', $tokenRequest['code_verifier'], true)), '+/', '-_'), '='),
+            'Expected the token request to send the verifier for the challenge sent to LINE'
+        );
     }
 
     #[Test]
@@ -97,7 +103,9 @@ class LineLoginTest extends TestCase
 
         $response = $this->oauthCallback();
 
-        $this->assertNotSame(500, $response->getStatusCode(), (string) $response->getBody());
+        $this->assertSame(401, $response->getStatusCode(), (string) $response->getBody());
+        $this->assertStringContainsString('IdToken expired.', (string) $response->getBody());
+        $this->assertSame('https://api.line.me/oauth2/v2.1/verify', (string) $this->history[2]['request']->getUri());
         $this->assertNull(LoginProvider::query()->where('provider', 'line')->first());
     }
 
@@ -121,9 +129,6 @@ class LineLoginTest extends TestCase
         $this->assertSame('New Line User', $token->payload['displayName']);
     }
 
-    /**
-     * Run the real LINE client against canned token, profile and ID-token verify responses.
-     */
     private function mockLine(array $profile, array $verify, int $verifyStatus = 200): void
     {
         $container = $this->app()->getContainer();
@@ -136,19 +141,20 @@ class LineLoginTest extends TestCase
             $json($verifyStatus, $verify),
         ]));
         $stack->push(Middleware::history($this->history));
-
-        $client = new LineProvider([
-            'clientId'     => 'test',
-            'clientSecret' => 'test',
-            'redirectUri'  => 'http://localhost/auth/line',
-        ]);
-        $client->setHttpClient(new Client(['handler' => $stack]));
+        $http = new Client(['handler' => $stack]);
 
         $provider = $this->getMockBuilder(Line::class)
             ->setConstructorArgs([$container->make(SettingsRepositoryInterface::class)])
             ->onlyMethods(['provider'])
             ->getMock();
-        $provider->expects($this->atLeastOnce())->method('provider')->willReturn($client);
+
+        // A new client per request, as in production, so the PKCE verifier has to come back from the session.
+        $provider->expects($this->atLeastOnce())->method('provider')->willReturnCallback(function (string $redirectUri) use ($http) {
+            $client = new LineProvider(['clientId' => 'test', 'clientSecret' => 'test', 'redirectUri' => $redirectUri]);
+            $client->setHttpClient($http);
+
+            return $client;
+        });
 
         $container->instance(Line::class, $provider);
     }
@@ -160,6 +166,7 @@ class LineLoginTest extends TestCase
         $this->assertSame(302, $init->getStatusCode());
 
         parse_str((string) parse_url($init->getHeaderLine('Location'), PHP_URL_QUERY), $query);
+        $this->codeChallenge = $query['code_challenge'] ?? null;
 
         $cookies = [];
         foreach (SetCookies::fromResponse($init)->getAll() as $cookie) {
