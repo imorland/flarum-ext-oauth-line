@@ -1,6 +1,3 @@
-import app from 'flarum/admin/app';
-import { ConfigureWithOAuthPage } from '@fof-oauth'; // @TODO: import from `ext:vendor/extension/module-path` format.
+export { default as extend } from './extend';
 
-app.initializers.add('ianm-oauth-line', () => {
-  app.registry.for('ianm-oauth-line').registerPage(ConfigureWithOAuthPage);
-});
+// @TODO: import from `ext:vendor/extension/module-path` format.
