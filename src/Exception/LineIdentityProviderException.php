@@ -17,9 +17,9 @@ use Psr\Http\Message\ResponseInterface;
 class LineIdentityProviderException extends IdentityProviderException
 {
     /**
-     * @param array<string, mixed> $data
+     * @param array<string, mixed>|string $data
      */
-    public static function clientException(ResponseInterface $response, array $data): static
+    public static function clientException(ResponseInterface $response, array|string $data): static
     {
         return static::fromResponse(
             $response,

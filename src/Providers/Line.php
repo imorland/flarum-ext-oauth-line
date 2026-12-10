@@ -51,7 +51,7 @@ class Line extends Provider
 
     public function pkceEnabled(): bool
     {
-        return false;
+        return true;
     }
 
     public function options(): array

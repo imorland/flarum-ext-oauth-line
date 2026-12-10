@@ -11,8 +11,8 @@
 
 namespace IanM\OAuthLine\Exception;
 
-use RuntimeException;
+use League\OAuth2\Client\Provider\Exception\IdentityProviderException;
 
-class InvalidTokenException extends RuntimeException
+class InvalidTokenException extends IdentityProviderException
 {
 }

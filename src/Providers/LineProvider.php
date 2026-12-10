@@ -12,7 +12,8 @@
 namespace IanM\OAuthLine\Providers;
 
 use GuzzleHttp\Client;
-use GuzzleHttp\Exception\ClientException;
+use GuzzleHttp\Exception\BadResponseException;
+use GuzzleHttp\Exception\GuzzleException;
 use IanM\OAuthLine\Exception\InvalidTokenException;
 use IanM\OAuthLine\Exception\LineIdentityProviderException;
 use Illuminate\Support\Arr;
@@ -151,8 +152,10 @@ class LineProvider extends AbstractProvider
             );
         }
 
-        if (!isset($response['email'])) {
-            $response['email'] = $this->getEmail($token->getValues()['id_token'], $this->nonce);
+        $idToken = $token->getValues()['id_token'] ?? null;
+
+        if (!isset($response['email']) && $idToken) {
+            $response['email'] = $this->getEmail($idToken, $this->nonce);
         }
 
         return $response;
@@ -185,41 +188,46 @@ class LineProvider extends AbstractProvider
     }
 
     /**
-     * Get user email.
+     * Get the user's email from LINE's ID token verification endpoint.
      *
-     * @param string $jwt   ID Token(JWT)
-     * @param string $nonce
+     * @param string      $jwt   ID Token(JWT)
+     * @param string|null $nonce
      *
-     * @return string|null
+     * @throws InvalidTokenException
      */
-    public function getEmail($jwt, $nonce)
+    public function getEmail($jwt, $nonce): ?string
     {
-        $url = 'https://api.line.me/oauth2/v2.1/verify';
-
-        $client = new Client();
-
-        try {
-            $response = $client->post($url, [
-                'form_params' => [
+        $request = $this->getRequest(
+            self::METHOD_POST,
+            'https://api.line.me/oauth2/v2.1/verify',
+            [
+                'headers' => ['Content-Type' => 'application/x-www-form-urlencoded'],
+                'body'    => http_build_query([
                     'id_token'  => $jwt,
                     'client_id' => $this->clientId,
                     'nonce'     => $nonce,
-                ],
-                'headers' => [
-                    'Content-Type' => 'application/x-www-form-urlencoded',
-                ],
-            ]);
-        } catch (ClientException $e) {
-            $contents = $e->getResponse()->getBody()->getContents();
+                ], '', '&'),
+            ]
+        );
 
-            throw new InvalidTokenException($this->parseJson($contents)['error_description']);
+        try {
+            $response = $this->getHttpClient()->send($request);
+        } catch (BadResponseException $e) {
+            $body = (string) $e->getResponse()->getBody();
+            $data = json_decode($body, true);
+
+            throw new InvalidTokenException(
+                is_array($data) ? ($data['error_description'] ?? $data['error'] ?? $e->getMessage()) : $e->getMessage(),
+                $e->getResponse()->getStatusCode(),
+                $body
+            );
+        } catch (GuzzleException $e) {
+            throw new InvalidTokenException($e->getMessage(), 0, null);
         }
 
-        $parsed_response = $this->parseResponse($response);
+        $email = Arr::get($this->parseResponse($response), 'email');
 
-        $email = Arr::get($parsed_response, 'email');
-
-        return $email;
+        return is_string($email) && $email !== '' ? $email : null;
     }
 
     public function isBotFriend(string $accessToken): bool
