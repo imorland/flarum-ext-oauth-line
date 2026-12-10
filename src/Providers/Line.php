@@ -35,7 +35,7 @@ class Line extends Provider
     public function fields(): array
     {
         return [
-            'client_id'     => 'required',
+            'client_id' => 'required',
             'client_secret' => 'required',
         ];
     }
@@ -43,9 +43,9 @@ class Line extends Provider
     public function provider(string $redirectUri): AbstractProvider
     {
         return $this->provider = new LineProvider([
-            'clientId'     => $this->getSetting('client_id'),
+            'clientId' => $this->getSetting('client_id'),
             'clientSecret' => $this->getSetting('client_secret'),
-            'redirectUri'  => $redirectUri,
+            'redirectUri' => $redirectUri,
         ]);
     }
 
@@ -57,7 +57,7 @@ class Line extends Provider
     public function options(): array
     {
         return [
-            'scope'      => ['profile', 'openid', 'email'],
+            'scope' => ['profile', 'openid', 'email'],
             'bot_prompt' => 'normal',
         ];
     }

@@ -13,15 +13,15 @@ namespace IanM\OAuthLine\Tests\integration;
 
 use Dflydev\FigCookies\SetCookies;
 use Flarum\Settings\SettingsRepositoryInterface;
+use Flarum\Testing\integration\RetrievesAuthorizedUsers;
+use Flarum\Testing\integration\TestCase;
+use Flarum\User\LoginProvider;
+use Flarum\User\RegistrationToken;
 use GuzzleHttp\Client;
 use GuzzleHttp\Handler\MockHandler;
 use GuzzleHttp\HandlerStack;
 use GuzzleHttp\Middleware;
 use GuzzleHttp\Psr7\Response;
-use Flarum\Testing\integration\RetrievesAuthorizedUsers;
-use Flarum\Testing\integration\TestCase;
-use Flarum\User\LoginProvider;
-use Flarum\User\RegistrationToken;
 use IanM\OAuthLine\Providers\Line;
 use IanM\OAuthLine\Providers\LineProvider;
 use PHPUnit\Framework\Attributes\Test;
@@ -113,9 +113,9 @@ class LineLoginTest extends TestCase
     public function a_new_user_gets_a_registration_token_with_the_line_details(): void
     {
         $this->mockLine([
-            'userId'      => 'U5678',
+            'userId' => 'U5678',
             'displayName' => 'New Line User',
-            'pictureUrl'  => 'https://profile.line-scdn.net/abc',
+            'pictureUrl' => 'https://profile.line-scdn.net/abc',
         ], ['email' => 'new@machine.local']);
 
         $response = $this->oauthCallback();

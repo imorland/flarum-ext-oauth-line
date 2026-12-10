@@ -31,10 +31,10 @@ class LineTest extends TestCase
     private function owner(array $overrides = []): LineResourceOwner
     {
         return new LineResourceOwner(array_merge([
-            'userId'      => 'U1234',
+            'userId' => 'U1234',
             'displayName' => 'Line User',
-            'pictureUrl'  => 'https://profile.line-scdn.net/abc',
-            'email'       => 'user@example.com',
+            'pictureUrl' => 'https://profile.line-scdn.net/abc',
+            'email' => 'user@example.com',
         ], $overrides));
     }
 

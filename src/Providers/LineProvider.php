@@ -156,7 +156,7 @@ class LineProvider extends AbstractProvider
 
         $idToken = $token->getValues()['id_token'] ?? null;
 
-        if (!isset($response['email']) && $idToken) {
+        if (! isset($response['email']) && $idToken) {
             $response['email'] = $this->getEmail($idToken, $this->nonce);
         }
 
@@ -204,10 +204,10 @@ class LineProvider extends AbstractProvider
             'https://api.line.me/oauth2/v2.1/verify',
             [
                 'headers' => ['Content-Type' => 'application/x-www-form-urlencoded'],
-                'body'    => http_build_query([
-                    'id_token'  => $jwt,
+                'body' => http_build_query([
+                    'id_token' => $jwt,
                     'client_id' => $this->clientId,
-                    'nonce'     => $nonce,
+                    'nonce' => $nonce,
                 ], '', '&'),
             ]
         );

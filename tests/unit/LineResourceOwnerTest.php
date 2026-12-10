@@ -21,10 +21,10 @@ class LineResourceOwnerTest extends TestCase
     public function it_reads_the_line_profile_fields(): void
     {
         $owner = new LineResourceOwner([
-            'userId'      => 'U1234',
+            'userId' => 'U1234',
             'displayName' => 'Line User',
-            'pictureUrl'  => 'https://profile.line-scdn.net/abc',
-            'email'       => 'user@example.com',
+            'pictureUrl' => 'https://profile.line-scdn.net/abc',
+            'email' => 'user@example.com',
         ]);
 
         $this->assertSame('U1234', $owner->getId());
