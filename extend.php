@@ -25,5 +25,5 @@ return [
 
     new Extend\Locales(__DIR__.'/locale'),
 
-    (new OAuthExtend\RegisterProvider(Line::class)),
+    new OAuthExtend\RegisterProvider(Line::class),
 ];
