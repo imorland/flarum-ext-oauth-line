@@ -18,10 +18,6 @@ class LineResourceOwner implements ResourceOwnerInterface
 {
     use ArrayAccessorTrait;
 
-    /**
-     * Creates new resource owner.
-     *
-    
     public function __construct(protected array $response)
     {
     }
