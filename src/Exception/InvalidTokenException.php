@@ -11,13 +11,8 @@
 
 namespace IanM\OAuthLine\Exception;
 
-use RuntimeException;
-use Throwable;
+use League\OAuth2\Client\Provider\Exception\IdentityProviderException;
 
-class InvalidTokenException extends RuntimeException
+class InvalidTokenException extends IdentityProviderException
 {
-    public function __construct($message = '', $code = 0, ?Throwable $previous = null)
-    {
-        parent::__construct($message, $code, $previous);
-    }
 }

@@ -11,8 +11,8 @@
 
 namespace IanM\OAuthLine\Providers;
 
-use GuzzleHttp\Client;
-use GuzzleHttp\Exception\ClientException;
+use GuzzleHttp\Exception\BadResponseException;
+use GuzzleHttp\Exception\GuzzleException;
 use IanM\OAuthLine\Exception\InvalidTokenException;
 use IanM\OAuthLine\Exception\LineIdentityProviderException;
 use Illuminate\Support\Arr;
@@ -27,10 +27,11 @@ class LineProvider extends AbstractProvider
 {
     use BearerAuthorizationTrait;
 
-    protected $openid_configuration;
-
     /**
-     * @var string
+     * Only set while building the authorization URL: fof/oauth builds a new provider for the callback, so the
+     * verify request sends no nonce, which LINE treats as optional.
+     *
+     * @var string|null
      */
     protected $nonce;
 
@@ -153,8 +154,10 @@ class LineProvider extends AbstractProvider
             );
         }
 
-        if (!isset($response['email'])) {
-            $response['email'] = $this->getEmail($token->getValues()['id_token'], $this->nonce);
+        $idToken = $token->getValues()['id_token'] ?? null;
+
+        if (! isset($response['email']) && $idToken) {
+            $response['email'] = $this->getEmail($idToken, $this->nonce);
         }
 
         return $response;
@@ -187,57 +190,57 @@ class LineProvider extends AbstractProvider
     }
 
     /**
-     * Get user email.
+     * Get the user's email from LINE's ID token verification endpoint.
      *
-     * @param string $jwt   ID Token(JWT)
-     * @param string $nonce
+     * @param string      $jwt   ID Token(JWT)
+     * @param string|null $nonce
      *
-     * @return string|null
+     * @throws InvalidTokenException
      */
-    public function getEmail($jwt, $nonce)
+    public function getEmail($jwt, $nonce): ?string
     {
-        $url = 'https://api.line.me/oauth2/v2.1/verify';
-
-        $client = new Client();
+        $request = $this->getRequest(
+            self::METHOD_POST,
+            'https://api.line.me/oauth2/v2.1/verify',
+            [
+                'headers' => ['Content-Type' => 'application/x-www-form-urlencoded'],
+                'body' => http_build_query([
+                    'id_token' => $jwt,
+                    'client_id' => $this->clientId,
+                    'nonce' => $nonce,
+                ], '', '&'),
+            ]
+        );
 
         try {
-            $response = $client->post($url, [
-                'form_params' => [
-                    'id_token'  => $jwt,
-                    'client_id' => $this->clientId,
-                    'nonce'     => $nonce,
-                ],
-                'headers' => [
-                    'Content-Type' => 'application/x-www-form-urlencoded',
-                ],
-            ]);
-        } catch (ClientException $e) {
-            $contents = $e->getResponse()->getBody()->getContents();
-
-            throw new InvalidTokenException($this->parseJson($contents)['error_description']);
+            $response = $this->getHttpClient()->send($request);
+        } catch (BadResponseException $e) {
+            $response = $e->getResponse();
+        } catch (GuzzleException) {
+            // Guzzle's message can carry transport details, and fof/oauth shows it to the visitor.
+            throw new InvalidTokenException('Could not verify the LINE ID token.', 0, null);
         }
 
-        $parsed_response = $this->parseResponse($response);
+        if ($response->getStatusCode() >= 400) {
+            $body = (string) $response->getBody();
+            $data = json_decode($body, true);
 
-        $email = Arr::get($parsed_response, 'email');
+            throw new InvalidTokenException(
+                is_array($data) ? ($data['error_description'] ?? $data['error'] ?? 'Could not verify the LINE ID token.') : 'Could not verify the LINE ID token.',
+                $response->getStatusCode(),
+                $body
+            );
+        }
 
-        return $email;
+        $email = Arr::get($this->parseResponse($response), 'email');
+
+        return is_string($email) && $email !== '' ? $email : null;
     }
 
     public function isBotFriend(string $accessToken): bool
     {
-        $url = 'https://api.line.me/friendship/v1/status';
+        $request = $this->getAuthenticatedRequest(self::METHOD_GET, 'https://api.line.me/friendship/v1/status', $accessToken);
 
-        $client = new Client();
-
-        $response = $client->get($url, [
-            'headers' => [
-                'Authorization' => 'Bearer '.$accessToken,
-            ],
-        ]);
-
-        $parsedResponse = $this->parseResponse($response);
-
-        return (bool) Arr::get($parsedResponse, 'friendFlag');
+        return (bool) Arr::get($this->getParsedResponse($request), 'friendFlag');
     }
 }

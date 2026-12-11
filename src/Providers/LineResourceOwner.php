@@ -18,21 +18,8 @@ class LineResourceOwner implements ResourceOwnerInterface
 {
     use ArrayAccessorTrait;
 
-    /**
-     * Raw response.
-     *
-     * @var array
-     */
-    protected $response;
-
-    /**
-     * Creates new resource owner.
-     *
-     * @param array $response
-     */
-    public function __construct(array $response)
+    public function __construct(protected array $response)
     {
-        $this->response = $response;
     }
 
     /**
@@ -65,7 +52,7 @@ class LineResourceOwner implements ResourceOwnerInterface
         return $this->getValueByKey($this->response, 'pictureUrl');
     }
 
-    public function getEmail()
+    public function getEmail(): ?string
     {
         return $this->getValueByKey($this->response, 'email');
     }
